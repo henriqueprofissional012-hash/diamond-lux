@@ -134,7 +134,9 @@ svg.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 }
 body.menu-open { overflow: hidden; }
 body.menu-open .bot,
-body.menu-open .bot__bar { opacity: 0; pointer-events: none; }
+body.menu-open .bot__bar,
+body.is-form .bot,
+body.is-form .bot__bar { visibility: hidden; pointer-events: none; }
 
 @media (min-width: 1240px) {
   :root { --hh: 84px; }
@@ -231,23 +233,35 @@ body.menu-open .bot__bar { opacity: 0; pointer-events: none; }
   .facts li + li { border-top: 0; border-left: 1px solid var(--line); padding-left: 28px; }
 }
 
-/* ── percurso das fotos ── */
-.pin__sticky { display: flex; flex-direction: column; gap: 16px; padding: 56px 0 28px; }
+/* ── percurso das fotos ──
+   O trilho é mais largo que a tela. Quem rola é a seção, nunca o documento. */
+.pin { max-width: 100%; }
+.pin__sticky {
+  display: flex; flex-direction: column; gap: 16px; padding: 56px 0 28px;
+  max-width: 100%; min-width: 0; overflow-x: clip;
+}
 .pin__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; }
 .pin__count { font-size: 13px; color: var(--mute); letter-spacing: .04em; }
 .pin__count b { color: var(--gold-ink); font-weight: 600; letter-spacing: .12em; }
-.pin__viewport { min-width: 0; }
-.pin__track {
-  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
-  padding: 0 20px 8px; scrollbar-width: none;
+.pin__viewport {
+  min-width: 0; max-width: 100%;
+  overflow-x: auto; overflow-y: hidden;
+  container-type: inline-size;
+  scrollbar-width: none;
 }
-.pin__track::-webkit-scrollbar { display: none; }
+.pin__viewport::-webkit-scrollbar { display: none; }
+.pin__track {
+  display: flex; gap: 14px; width: max-content; max-width: none;
+  scroll-snap-type: x mandatory;
+  padding: 0 max(20px, calc((100cqi - 1180px) / 2)) 8px;
+}
 .shot {
-  position: relative; flex: 0 0 84%; scroll-snap-align: center;
+  position: relative; flex: 0 0 82cqi; width: 82cqi; min-width: 0;
+  scroll-snap-align: center;
   aspect-ratio: 3 / 4; background: #E6E1D8; overflow: hidden;
 }
-.shot picture { display: block; width: 100%; height: 100%; }
-.shot img { width: 100%; height: 100%; object-fit: cover; }
+.shot picture { display: block; width: 100%; height: 100%; min-width: 0; }
+.shot img { width: 100%; height: 100%; max-width: 100%; object-fit: cover; }
 .shot figcaption {
   position: absolute; left: 12px; bottom: 12px; z-index: 1;
   display: flex; gap: 8px; align-items: baseline;
@@ -267,17 +281,15 @@ body.menu-open .bot__bar { opacity: 0; pointer-events: none; }
     overflow: hidden; justify-content: center; padding: var(--hh) 0 28px; gap: 18px;
     max-width: 100%;
   }
-  .js .pin__viewport { flex: 1; display: flex; align-items: center; overflow: hidden; min-height: 0; min-width: 0; }
+  .js .pin__viewport { flex: 1; display: flex; align-items: center; overflow: hidden; min-height: 0; min-width: 0; max-width: 100%; }
   .js .pin__track {
-    overflow: visible; scroll-snap-type: none; padding: 0;
+    scroll-snap-type: none;
     will-change: transform;
   }
   .js .shot {
     flex: 0 0 auto; width: auto; scroll-snap-align: none;
     height: min(62vh, 640px); aspect-ratio: 3 / 4;
   }
-  .js .shot:first-child { margin-left: max(20px, calc((100vw - 1180px) / 2)); }
-  .js .shot:last-child { margin-right: max(20px, calc((100vw - 1180px) / 2)); }
   .js .pin.is-pin .pin__progress {
     display: block; height: 1px; margin: 0 max(20px, calc((100% - 1180px) / 2));
     background: rgba(28, 25, 21, .12);
@@ -513,7 +525,7 @@ body.menu-open .bot__bar { opacity: 0; pointer-events: none; }
 .bot__bar:hover { transform: translateY(-2px); border-color: var(--gold); }
 .bot {
   position: fixed; right: 16px; bottom: 74px; z-index: 60;
-  width: min(372px, calc(100vw - 32px));
+  width: min(372px, calc(100% - 32px));
   max-height: min(560px, calc(100dvh - 110px));
   display: none; flex-direction: column; overflow: hidden;
   background: rgba(255, 252, 248, .96);
@@ -552,11 +564,12 @@ body.menu-open .bot__bar { opacity: 0; pointer-events: none; }
   .js .rv, .hero__copy > *, .hero__media, .hero__media img {
     animation: none !important; opacity: 1 !important; transform: none !important; transition: none !important;
   }
-  .pin, .pin__sticky { height: auto !important; position: static !important; overflow: visible !important; }
-  .pin__viewport { overflow: visible !important; display: block !important; }
+  .pin { overflow-x: clip !important; height: auto !important; }
+  .pin__sticky { height: auto !important; position: static !important; max-width: 100%; }
+  .pin__viewport { overflow: visible !important; display: block !important; max-width: 100%; }
   .pin__track {
-    display: grid !important; grid-template-columns: 1fr; transform: none !important;
-    overflow: visible !important; scroll-snap-type: none !important; will-change: auto;
+    display: grid !important; grid-template-columns: 1fr; width: 100% !important; max-width: 100% !important;
+    transform: none !important; scroll-snap-type: none !important; will-change: auto;
   }
   .shot { width: auto !important; height: auto !important; flex: none !important; margin: 0 !important; }
   .pin__progress { display: none !important; }

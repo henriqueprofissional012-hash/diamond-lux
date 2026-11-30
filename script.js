@@ -143,7 +143,7 @@
         var i = shots.indexOf(en.target);
         if (i >= 0) setActive(i);
       });
-    }, { root: track, threshold: 0.6 });
+    }, { root: view, threshold: 0.55 });
     shots.forEach(function (s) { shotIO.observe(s); });
   }
   if (track) {
@@ -196,15 +196,33 @@
   if (form) {
     var tel = document.getElementById('f-tel');
     var cpf = document.getElementById('f-cpf');
+    var nascInput = document.getElementById('f-nasc');
+    function mascaraData(v) {
+      var d = so(v).slice(0, 8);
+      if (d.length <= 2) return d;
+      if (d.length <= 4) return d.slice(0, 2) + '/' + d.slice(2);
+      return d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4);
+    }
+    function dataValida(v) {
+      var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((v || '').trim());
+      if (!m) return false;
+      var dia = +m[1], mes = +m[2], ano = +m[3];
+      var dt = new Date(ano, mes - 1, dia);
+      if (dt.getFullYear() !== ano || dt.getMonth() !== mes - 1 || dt.getDate() !== dia) return false;
+      var hoje = new Date();
+      hoje.setHours(23, 59, 59, 999);
+      return ano >= 1900 && dt <= hoje;
+    }
     tel.addEventListener('input', function () { tel.value = mascaraTelefone(tel.value); });
     cpf.addEventListener('input', function () { cpf.value = mascaraCPF(cpf.value); });
+    nascInput.addEventListener('input', function () { nascInput.value = mascaraData(nascInput.value); });
 
     var REGRAS = [
       ['f-nome', function (v) { return v.trim().split(/\s+/).length >= 2; }, 'Escreva seu nome e sobrenome.'],
       ['f-tel', function (v) { return so(v).length >= 10; }, 'Telefone incompleto.'],
       ['f-email', function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()); }, 'E-mail inválido.'],
       ['f-cpf', cpfValido, 'CPF inválido.'],
-      ['f-nasc', function (v) { return !!v && new Date(v) < new Date(); }, 'Informe a data de nascimento.'],
+      ['f-nasc', dataValida, 'Informe a data de nascimento.'],
       ['f-sexo', function (v) { return !!v; }, 'Selecione uma opção.'],
       ['f-end', function (v) { return v.trim().length >= 6; }, 'Informe seu endereço.'],
       ['f-ok', null, 'Precisamos da sua autorização para entrar em contato.']
@@ -252,7 +270,6 @@
       if (!ok) { primeiro.focus(); return; }
 
       var d = new FormData(form);
-      var nasc = (d.get('nascimento') || '').split('-');
       var linhas = [
         'Opa, vim do site! Quero agendar uma avaliação.',
         '',
@@ -260,7 +277,7 @@
         'Telefone: ' + d.get('telefone'),
         'E-mail: ' + d.get('email'),
         'CPF: ' + d.get('cpf'),
-        'Nascimento: ' + (nasc.length === 3 ? nasc[2] + '/' + nasc[1] + '/' + nasc[0] : ''),
+        'Nascimento: ' + d.get('nascimento'),
         'Sexo: ' + d.get('sexo'),
         'Endereço: ' + d.get('endereco')
       ];
@@ -344,6 +361,20 @@
     fala(texto || ROTULOS[chave] || chave, 'eu');
     var r = RESPOSTAS[chave] || acha(chave) || RESPOSTAS.fallback;
     setTimeout(function () { fala(r, 'bot'); }, 420);
+  }
+
+  /* Enquanto o formulário está na tela, a Lux sai de cima dos campos. */
+  var contato = document.getElementById('contato');
+  if (contato && botBar && 'IntersectionObserver' in window) {
+    var formWatch = new IntersectionObserver(function (entries) {
+      var hit = entries.some(function (en) { return en.isIntersecting; });
+      document.body.classList.toggle('is-form', hit);
+      if (hit && botWin && botWin.classList.contains('is-open')) {
+        botWin.classList.remove('is-open');
+        botBar.setAttribute('aria-expanded', 'false');
+      }
+    }, { threshold: 0.01 });
+    formWatch.observe(contato);
   }
 
   if (botBar && botWin) {
