@@ -1,29 +1,30 @@
-/* Clínica Diamond Lux — interações mínimas */
+/* Clínica Diamond Lux — menu, percurso, formulário e Lux */
 (function () {
   'use strict';
 
-  /* ── Menu mobile ────────────────────────────────────────── */
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var burger = document.getElementById('burger');
   var nav = document.getElementById('nav');
+  var header = document.querySelector('.hd');
+
+  function setMenu(open) {
+    if (!burger || !nav) return;
+    nav.classList.toggle('is-open', open);
+    burger.classList.toggle('is-on', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+    document.body.classList.toggle('menu-open', open);
+  }
 
   if (burger && nav) {
     burger.addEventListener('click', function () {
-      var open = nav.classList.toggle('is-open');
-      burger.classList.toggle('is-on', open);
-      burger.setAttribute('aria-expanded', String(open));
-      burger.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
+      setMenu(!nav.classList.contains('is-open'));
     });
-
     nav.addEventListener('click', function (e) {
-      if (e.target.closest('.nav__a')) {
-        nav.classList.remove('is-open');
-        burger.classList.remove('is-on');
-        burger.setAttribute('aria-expanded', 'false');
-      }
+      if (e.target.closest('a')) setMenu(false);
     });
   }
 
-  /* ── Link ativo conforme a seção visível ────────────────── */
   var links = Array.prototype.slice.call(document.querySelectorAll('.nav__a'));
   var sections = links
     .map(function (a) { return document.querySelector(a.getAttribute('href')); })
@@ -34,44 +35,136 @@
       entries.forEach(function (en) {
         if (!en.isIntersecting) return;
         links.forEach(function (a) {
-          a.classList.toggle('is-on', a.getAttribute('href') === '#' + en.target.id);
+          var on = a.getAttribute('href') === '#' + en.target.id;
+          a.classList.toggle('is-on', on);
+          if (on) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
         });
       });
-    }, { rootMargin: '-45% 0px -50% 0px' });
+    }, { rootMargin: '-40% 0px -50% 0px' });
     sections.forEach(function (s) { spy.observe(s); });
   }
 
-  /* ── Reveal ao entrar na viewport ───────────────────────── */
   var revealables = document.querySelectorAll('.rv');
-
-  if (!('IntersectionObserver' in window)) {
+  if ('IntersectionObserver' in window && !reduce.matches) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        en.target.classList.add('is-in');
+        io.unobserve(en.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    revealables.forEach(function (el) { io.observe(el); });
+    setTimeout(function () {
+      revealables.forEach(function (el) {
+        if (el.getBoundingClientRect().top < window.innerHeight) {
+          el.classList.add('is-in');
+          io.unobserve(el);
+        }
+      });
+    }, 900);
+  } else {
     revealables.forEach(function (el) { el.classList.add('is-in'); });
-    return;
   }
 
-  var io = new IntersectionObserver(function (entries) {
-    entries.forEach(function (en) {
-      if (!en.isIntersecting) return;
-      en.target.classList.add('is-in');
-      io.unobserve(en.target);
+  /* Percurso horizontal: o scroll vertical da seção vira o deslocamento das fotos. */
+  var pin = document.querySelector('.pin');
+  var sticky = pin ? pin.querySelector('.pin__sticky') : null;
+  var view = pin ? pin.querySelector('[data-pin-view]') : null;
+  var track = document.getElementById('pinTrack');
+  var bar = pin ? pin.querySelector('[data-pin-bar]') : null;
+  var numEl = pin ? pin.querySelector('[data-pin-num]') : null;
+  var nameEl = pin ? pin.querySelector('[data-pin-name]') : null;
+  var shots = track ? Array.prototype.slice.call(track.querySelectorAll('.shot')) : [];
+  var names = shots.map(function (s) { return s.getAttribute('data-name') || ''; });
+  var current = -1;
+
+  function wide() { return window.innerWidth >= 861 && !reduce.matches; }
+
+  function setActive(i) {
+    if (!shots.length) return;
+    i = Math.max(0, Math.min(shots.length - 1, i));
+    if (i === current) return;
+    current = i;
+    if (numEl) numEl.textContent = String(i + 1).padStart(2, '0');
+    if (nameEl) nameEl.textContent = names[i];
+  }
+
+  function measure() {
+    if (!pin || !track || !view) return;
+    if (!wide()) {
+      pin.classList.remove('is-pin');
+      pin.style.height = '';
+      if (sticky) sticky.style.height = '';
+      track.style.transform = '';
+      if (bar) bar.style.transform = '';
+      return;
+    }
+    track.style.transform = 'none';
+    var max = Math.max(0, track.scrollWidth - view.clientWidth);
+    pin.style.height = (window.innerHeight + max) + 'px';
+    pin.classList.toggle('is-pin', max > 8);
+    track.style.transform = '';
+    paint();
+  }
+
+  function paint() {
+    if (header) header.classList.toggle('is-solid', window.scrollY > 8);
+    if (!pin || !track || !view || !wide()) return;
+    var travel = pin.offsetHeight - window.innerHeight;
+    var rect = pin.getBoundingClientRect();
+    var p = travel > 0 ? Math.min(1, Math.max(0, -rect.top / travel)) : 0;
+    var max = Math.max(0, track.scrollWidth - view.clientWidth);
+    track.style.transform = 'translate3d(' + (-max * p).toFixed(2) + 'px,0,0)';
+    if (bar) bar.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    if (shots.length) setActive(Math.min(shots.length - 1, Math.floor(p * shots.length)));
+  }
+
+  var ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      paint();
     });
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-
-  revealables.forEach(function (el) { io.observe(el); });
-
-  // Rede de segurança: em aba aberta em segundo plano o navegador congela o
-  // IntersectionObserver, e o que está na primeira dobra ficaria invisível.
-  setTimeout(function () {
-    revealables.forEach(function (el) {
-      if (el.getBoundingClientRect().top < window.innerHeight) {
-        el.classList.add('is-in');
-        io.unobserve(el);
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () {
+    if (window.innerWidth >= 1240) setMenu(false);
+    measure();
+  });
+  if (reduce.addEventListener) reduce.addEventListener('change', measure);
+  if (track && shots.length && 'IntersectionObserver' in window) {
+    var shotIO = new IntersectionObserver(function (entries) {
+      if (wide()) return;
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var i = shots.indexOf(en.target);
+        if (i >= 0) setActive(i);
+      });
+    }, { root: track, threshold: 0.6 });
+    shots.forEach(function (s) { shotIO.observe(s); });
+  }
+  if (track) {
+    track.addEventListener('load', measure, true);
+    track.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var dir = e.key === 'ArrowRight' ? 1 : -1;
+      if (wide() && pin) {
+        e.preventDefault();
+        var travel = Math.max(1, pin.offsetHeight - window.innerHeight);
+        var step = travel / Math.max(1, shots.length);
+        window.scrollBy({ top: dir * step, behavior: 'smooth' });
       }
     });
-  }, 900);
+  }
+  if (document.readyState === 'complete') measure();
+  else window.addEventListener('load', measure);
+  measure();
+  paint();
 
-
-  /* ── Formulário de avaliação ────────────────────────────── */
+  /* Formulário de avaliação */
   var WHATS = '5511999460403';
   var form = document.getElementById('lead');
 
@@ -123,6 +216,13 @@
       if (alvo) alvo.textContent = msg || '';
       var caixa = campo.closest('.fld');
       if (caixa) caixa.classList.toggle('is-bad', !!msg);
+      if (msg) {
+        campo.setAttribute('aria-invalid', 'true');
+        if (alvo) campo.setAttribute('aria-describedby', alvo.id);
+      } else {
+        campo.removeAttribute('aria-invalid');
+        campo.removeAttribute('aria-describedby');
+      }
       return !msg;
     }
 
@@ -136,6 +236,9 @@
       var campo = document.getElementById(r[0]);
       campo.addEventListener('blur', function () { checa(r[0], r[1], r[2]); });
       campo.addEventListener('input', function () {
+        if (campo.closest('.fld') && campo.closest('.fld').classList.contains('is-bad')) checa(r[0], r[1], r[2]);
+      });
+      campo.addEventListener('change', function () {
         if (campo.closest('.fld') && campo.closest('.fld').classList.contains('is-bad')) checa(r[0], r[1], r[2]);
       });
     });
@@ -169,7 +272,7 @@
     });
   }
 
-  /* ── Lux, assistente da clínica ─────────────────────────── */
+  /* Lux */
   var botBar = document.getElementById('botBar');
   var botWin = document.getElementById('botWin');
 
@@ -254,12 +357,6 @@
       botBar.setAttribute('aria-expanded', 'false');
       botBar.focus();
     });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && botWin.classList.contains('is-open')) {
-        botWin.classList.remove('is-open');
-        botBar.setAttribute('aria-expanded', 'false');
-      }
-    });
 
     document.getElementById('botSug').addEventListener('click', function (e) {
       var b = e.target.closest('.bot__s');
@@ -277,90 +374,17 @@
     });
   }
 
-  /* ── Esteiras: carrosséis que correm sozinhos ───────────── */
-  var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var VELOCIDADE = 26;   // pixels por segundo
-
-  Array.prototype.forEach.call(document.querySelectorAll('[data-carr]'), function (carr) {
-    var trilho = carr.querySelector('[data-carr-trilho]');
-    var originais = Array.prototype.slice.call(trilho.children);
-    if (!originais.length) return;
-
-    // Uma cópia da fila inteira: quando a primeira acaba, a segunda já está
-    // na tela, então dá para voltar ao início sem ninguém perceber.
-    originais.forEach(function (item) {
-      var copia = item.cloneNode(true);
-      copia.setAttribute('aria-hidden', 'true');
-      trilho.appendChild(copia);
-    });
-
-    var metade = 0, pausado = false, naTela = true, sobra = 0, anterior = 0;
-
-    function medir() {
-      metade = trilho.scrollWidth / 2;
-      // Começa em 1px: na posição 0 a volta para trás dispararia sozinha.
-      if (trilho.scrollLeft < 1) trilho.scrollLeft = 1;
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (botWin && botWin.classList.contains('is-open')) {
+      botWin.classList.remove('is-open');
+      botBar.setAttribute('aria-expanded', 'false');
+      botBar.focus();
+      return;
     }
-
-    function dobra() {
-      if (!metade) return;
-      if (trilho.scrollLeft >= metade) trilho.scrollLeft -= metade;        // passou do fim
-      else if (trilho.scrollLeft <= 0) trilho.scrollLeft += metade - 1;    // voltou antes do início
-    }
-
-    function passo() {
-      var item = trilho.firstElementChild;
-      var vao = parseFloat(getComputedStyle(trilho).columnGap) || 16;
-      return (item.getBoundingClientRect().width + vao) * 2;   // dois cards por clique
-    }
-
-    function anda(agora) {
-      var dt = anterior ? Math.min(agora - anterior, 64) : 16;
-      anterior = agora;
-      if (!pausado && naTela && !semMovimento.matches) {
-        sobra += (VELOCIDADE * dt) / 1000;
-        var px = Math.floor(sobra);
-        if (px) { sobra -= px; trilho.scrollLeft += px; dobra(); }
-      }
-      requestAnimationFrame(anda);
-    }
-
-    function pausa(ms) {
-      pausado = true;
-      clearTimeout(trilho._p);
-      if (ms) trilho._p = setTimeout(function () { pausado = false; }, ms);
-    }
-
-    carr.querySelector('[data-carr-ant]').addEventListener('click', function () {
-      pausa(1400); trilho.scrollBy({ left: -passo(), behavior: 'smooth' });
-    });
-    carr.querySelector('[data-carr-prox]').addEventListener('click', function () {
-      pausa(1400); trilho.scrollBy({ left: passo(), behavior: 'smooth' });
-    });
-
-    // para enquanto a pessoa está lendo, mexendo ou navegando pelo teclado
-    carr.addEventListener('pointerenter', function () { pausa(); });
-    carr.addEventListener('pointerleave', function () { pausado = false; });
-    carr.addEventListener('focusin', function () { pausa(); });
-    carr.addEventListener('focusout', function () { pausado = false; });
-    trilho.addEventListener('touchstart', function () { pausa(); }, { passive: true });
-    trilho.addEventListener('touchend', function () { pausa(2600); }, { passive: true });
-    trilho.addEventListener('scroll', function () {
-      clearTimeout(trilho._s);
-      trilho._s = setTimeout(dobra, 120);
-    });
-
-    window.addEventListener('resize', medir);
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (es) { naTela = es[0].isIntersecting; })
-        .observe(carr);
-    }
-
-    medir();
-    requestAnimationFrame(anda);
+    if (nav && nav.classList.contains('is-open')) setMenu(false);
   });
 
-  /* ── Ano no rodapé ──────────────────────────────────────── */
   var yr = document.getElementById('yr');
   if (yr) yr.textContent = String(new Date().getFullYear());
 })();
