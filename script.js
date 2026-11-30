@@ -23,6 +23,16 @@
     });
   }
 
+  /* ── Header com mais presença ao rolar ──────────────────── */
+  var hd = document.querySelector('.hd');
+  if (hd) {
+    var onHd = function () {
+      hd.classList.toggle('is-scrolled', window.scrollY > 16);
+    };
+    onHd();
+    window.addEventListener('scroll', onHd, { passive: true });
+  }
+
   /* ── Link ativo conforme a seção visível ────────────────── */
   var links = Array.prototype.slice.call(document.querySelectorAll('.nav__a'));
   var sections = links
